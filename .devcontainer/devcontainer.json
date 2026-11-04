@@ -9,8 +9,7 @@
         "tamasfe.even-better-toml"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "/usr/local/bin/python",
-        "python.formatting.provider": "black"
+        "python.defaultInterpreterPath": "/usr/local/bin/python"
       }
     }
   },

@@ -50,7 +50,7 @@ coverage.xml
 .pytest_cache/
 
 # Streamlit
-.streamlit/
+.streamlit/secrets.toml
 
 # Virtual environments
 venv/

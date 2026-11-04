@@ -1,15 +1,12 @@
 import streamlit as st
 import pandas as pd
-from sklearn.linear_model import LinearRegression
+
+from src.modeling import FEATURE_COLUMNS, MIN_ROWS_PREDICTION, fit_full_model
+from src.ui import apply_base_style
 
 st.set_page_config(page_title="Prediksi", layout="wide")
 
-st.markdown("""
-<style>
-    .block-container { padding-top: 2rem; padding-bottom: 2rem; }
-    .prediction-card { background-color: #f0fdf4; border: 1px solid #bbf7d0; padding: 2rem; border-radius: 8px; text-align: center; }
-</style>
-""", unsafe_allow_html=True)
+apply_base_style()
 
 st.title("Prediksi Nilai Akhir")
 
@@ -18,14 +15,11 @@ if "df" not in st.session_state or st.session_state.df is None:
 else:
     df = st.session_state.df
     
-    if df.shape[0] < 5:
+    if df.shape[0] < MIN_ROWS_PREDICTION:
         st.error("Data tidak mencukupi untuk memprediksi.")
     else:
-        X = df[["Jam Tatap Muka", "Jam Online"]]
-        y = df["Nilai Akhir"]
-        
-        model = LinearRegression()
-        model.fit(X, y)
+        X = df[FEATURE_COLUMNS]
+        model = fit_full_model(df)
         
         st.markdown("Masukkan estimasi jam pembelajaran untuk melihat proyeksi nilai akhir mahasiswa.")
         st.write("")
