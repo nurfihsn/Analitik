@@ -13,21 +13,25 @@ SAMPLE_PATH = Path(__file__).parent / "data" / "sample_data.csv"
 st.set_page_config(
     page_title="Analisis Efisiensi Pembelajaran",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 apply_base_style()
 
 st.title("Analisis Efisiensi Pembelajaran Hibrida")
-st.markdown("Aplikasi ini menerapkan pemodelan regresi linier dan aljabar linier untuk menganalisis hubungan antara jam pembelajaran dengan nilai akhir mahasiswa secara komprehensif.")
+st.markdown(
+    "Aplikasi ini memakai regresi linier dan aljabar linier untuk melihat hubungan antara jam pembelajaran dan nilai akhir mahasiswa."
+)
 st.divider()
 
 st.sidebar.header("Konfigurasi Data")
 uploaded_file = st.sidebar.file_uploader("Unggah file dataset CSV", type=["csv"])
 
+
 def load_default_data():
     sample_df, _ = clean_data(pd.read_csv(SAMPLE_PATH))
     return sample_df
+
 
 if "df" not in st.session_state:
     st.session_state.df = None
@@ -48,7 +52,9 @@ if uploaded_file is not None:
         is_valid, missing_cols = validate_schema(raw_df)
 
         if not is_valid:
-            st.error(f"Dataset tidak valid. Kolom yang hilang: {', '.join(missing_cols)}")
+            st.error(
+                f"Dataset tidak valid. Kolom yang hilang: {', '.join(missing_cols)}"
+            )
             st.session_state.df = None
         else:
             cleaned_df, stats = clean_data(raw_df)
@@ -68,7 +74,7 @@ if uploaded_file is not None:
                         f"- Duplikat dihapus: {stats['duplicates_removed']}"
                     )
 elif st.session_state.df_source == "upload" and st.session_state.df is not None:
-    # Widget unggah hanya ada di halaman ini, sehingga statusnya hilang saat berpindah halaman.
+    # Widget unggah hanya ada dihalaman ini, sehingga statusnya hilang saat berpindah halaman.
     st.sidebar.info("Menggunakan dataset yang diunggah sebelumnya.")
     if st.sidebar.button("Gunakan data sampel"):
         st.session_state.df = load_default_data()
@@ -82,23 +88,23 @@ else:
 if st.session_state.df is not None:
     df = st.session_state.df
     st.subheader("Ikhtisar Dataset")
-    
+
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Jumlah Observasi", df.shape[0])
     col2.metric("Rata-rata Nilai Akhir", f"{df['Nilai Akhir'].mean():.2f}")
-    col3.metric("Nilai Maksimum", df['Nilai Akhir'].max())
-    col4.metric("Nilai Minimum", df['Nilai Akhir'].min())
-    
+    col3.metric("Nilai Maksimum", df["Nilai Akhir"].max())
+    col4.metric("Nilai Minimum", df["Nilai Akhir"].min())
+
     st.write("")
     with st.expander("Panduan Navigasi Aplikasi", expanded=True):
         st.markdown("""
-        Gunakan menu di bilah sisi untuk melakukan eksplorasi lebih lanjut:
-        - **Eksplorasi Data**: Analisis distribusi dan korelasi antar variabel.
-        - **Model Regresi**: Evaluasi kinerja model regresi linier secara statistik.
-        - **Aljabar Linier**: Memahami representasi matriks dan perhitungan algoritma.
-        - **Prediksi**: Memasukkan data baru untuk memperkirakan nilai akhir.
+        Pilih halaman dari menu di sisi kiri:
+        - **Eksplorasi Data**: Distribusi dan korelasi antar variabel.
+        - **Model Regresi**: Metrik evaluasi dan persamaan regresi.
+        - **Aljabar Linier**: Representasi matriks dan perhitungan koefisien.
+        - **Prediksi**: Perkiraan nilai akhir dari jam belajar yang Anda masukkan.
         
-        *Catatan: Jika dataset yang digunakan berskala kecil, hasil analisis bersifat eksploratori.*
+        *Catatan: dataset yang kecil hanya cukup untuk analisis awal, bukan kesimpulan yang pasti.*
         """)
 else:
     st.warning("Silakan unggah dataset yang valid untuk memulai analisis.")

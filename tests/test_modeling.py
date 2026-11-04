@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.modeling import MIN_ROWS_EVALUATION, fit_full_model, train_and_evaluate
+from src.modeling import (
+    MIN_ROWS_EVALUATION,
+    fit_full_model,
+    format_equation,
+    train_and_evaluate,
+)
 
 
 def _sample_frame(rows: int) -> pd.DataFrame:
@@ -37,3 +42,22 @@ def test_fit_full_model_recovers_coefficients():
     model = fit_full_model(_sample_frame(200))
 
     np.testing.assert_allclose(model.coef_, [3, 1], atol=0.1)
+
+
+def test_format_equation_uses_sign_instead_of_brackets():
+    class FakeModel:
+        intercept_ = 57.074
+        coef_ = np.array([2.412, -0.217])
+
+    equation = format_equation(FakeModel())
+
+    assert equation == "Nilai Akhir = 57.07 + 2.41 × Jam Tatap Muka - 0.22 × Jam Online"
+    assert "(" not in equation
+
+
+def test_format_equation_does_not_print_negative_zero():
+    class FakeModel:
+        intercept_ = 1.0
+        coef_ = np.array([-0.001, 0.0])
+
+    assert "- 0.00" not in format_equation(FakeModel())

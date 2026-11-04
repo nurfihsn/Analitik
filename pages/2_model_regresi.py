@@ -1,9 +1,14 @@
 import streamlit as st
-from src.modeling import train_and_evaluate, MIN_ROWS_EVALUATION
+from src.modeling import MIN_ROWS_EVALUATION, format_equation, train_and_evaluate
 from src.ui import apply_base_style
 from src.visualization import plot_actual_vs_predicted
 
 st.set_page_config(page_title="Model Regresi", layout="wide")
+
+
+def describe_effect(coefficient: float) -> str:
+    return "Kenaikan" if coefficient >= 0 else "Penurunan"
+
 
 apply_base_style()
 
@@ -38,16 +43,13 @@ else:
             coef_ol = model.coef_[1]
             intercept = model.intercept_
 
-            st.code(
-                f"Nilai Akhir = {intercept:.2f} + ({coef_tm:.2f} × Jam Tatap Muka) + ({coef_ol:.2f} × Jam Online)",
-                language="text",
-            )
+            st.code(format_equation(model), language="text", wrap_lines=True)
 
             with st.expander("Lihat Interpretasi Koefisien", expanded=True):
                 st.markdown(f"""
                 - **Intersep {intercept:.2f}**: Estimasi nilai dasar apabila seluruh jam pembelajaran adalah nol.
-                - **Jam Tatap Muka {coef_tm:.2f}**: Peningkatan nilai per tambahan 1 jam tatap muka.
-                - **Jam Online {coef_ol:.2f}**: Peningkatan nilai per tambahan 1 jam online.
+                - **Jam Tatap Muka {coef_tm:.2f}**: {describe_effect(coef_tm)} nilai per tambahan 1 jam tatap muka, dengan jam online dianggap tetap.
+                - **Jam Online {coef_ol:.2f}**: {describe_effect(coef_ol)} nilai per tambahan 1 jam online, dengan jam tatap muka dianggap tetap.
                 """)
 
         with col_viz:

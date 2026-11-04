@@ -21,7 +21,7 @@ def clean_data(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     for col in REQUIRED_COLUMNS:
         df_clean[col] = pd.to_numeric(df_clean[col], errors="coerce")
 
-    # Nilai tak hingga (misalnya teks "inf") akan merusak regresi, jadi diperlakukan sebagai data kosong.
+    # Teks seperti "inf" terbaca sebagai nilai tak hingga dan merusak regresi, jadi dianggap data kosong.
     df_clean[REQUIRED_COLUMNS] = df_clean[REQUIRED_COLUMNS].replace(
         [np.inf, -np.inf], np.nan
     )

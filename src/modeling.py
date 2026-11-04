@@ -6,8 +6,6 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 
 FEATURE_COLUMNS = ["Jam Tatap Muka", "Jam Online"]
 TARGET_COLUMN = "Nilai Akhir"
-
-# Dengan test_size 0.2, R-squared baru terdefinisi jika data uji minimal 2 baris (total minimal 6 baris).
 MIN_ROWS_EVALUATION = 6
 MIN_ROWS_PREDICTION = 5
 
@@ -40,6 +38,17 @@ def train_and_evaluate(
     }
 
     return model, metrics, X_test, y_test, y_pred
+
+
+def format_equation(model: LinearRegression) -> str:
+    def signed(value: float) -> str:
+        rounded = round(float(value), 2)
+        return f"{'-' if rounded < 0 else '+'} {abs(rounded):.2f}"
+
+    terms = " ".join(
+        f"{signed(coef)} × {name}" for coef, name in zip(model.coef_, FEATURE_COLUMNS)
+    )
+    return f"{TARGET_COLUMN} = {float(model.intercept_):.2f} {terms}"
 
 
 def fit_full_model(df: pd.DataFrame) -> LinearRegression:
