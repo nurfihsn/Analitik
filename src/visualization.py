@@ -1,11 +1,12 @@
 import matplotlib.pyplot as plt
-import seaborn as sns
 import pandas as pd
+import seaborn as sns
+from matplotlib.figure import Figure
 
 plt.rcParams.update(
     {
         "font.family": "sans-serif",
-        "font.sans-serif": ["Inter", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        "font.sans-serif": ["Arial", "DejaVu Sans"],
         "axes.titleweight": "bold",
         "axes.titlepad": 16,
         "axes.labelpad": 12,
@@ -26,18 +27,27 @@ plt.rcParams.update(
 )
 
 
+def _new_axes():
+    # Figure mandiri aman dipakai oleh beberapa sesi Streamlit sekaligus.
+    fig = Figure(figsize=(7, 5))
+    return fig, fig.subplots()
+
+
 def plot_correlation_heatmap(corr_matrix: pd.DataFrame):
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = _new_axes()
 
     sns.heatmap(
         corr_matrix,
         annot=True,
-        cmap="Blues",
+        cmap="RdBu_r",
+        vmin=-1,
+        vmax=1,
+        center=0,
         fmt=".2f",
         linewidths=1.5,
         linecolor="white",
         cbar_kws={"shrink": 0.8},
-        annot_kws={"fontsize": 11, "weight": "medium"},
+        annot_kws={"fontsize": 11, "weight": "normal"},
         ax=ax,
     )
 
@@ -49,10 +59,10 @@ def plot_correlation_heatmap(corr_matrix: pd.DataFrame):
 
 
 def plot_distribution(df: pd.DataFrame, column: str):
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = _new_axes()
     sns.histplot(
         df[column],
-        kde=True,
+        kde=df[column].nunique() > 1,
         color="#2563eb",
         edgecolor="white",
         linewidth=1.2,
@@ -68,7 +78,7 @@ def plot_distribution(df: pd.DataFrame, column: str):
 
 
 def plot_actual_vs_predicted(y_actual, y_pred):
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = _new_axes()
 
     ax.scatter(
         y_actual,
@@ -101,5 +111,26 @@ def plot_actual_vs_predicted(y_actual, y_pred):
     )
     legend.get_frame().set_alpha(0.9)
 
+    fig.tight_layout()
+    return fig
+
+
+def plot_residuals(y_pred, residuals):
+    fig, ax = _new_axes()
+    ax.scatter(y_pred, residuals, alpha=0.75, color="#2563eb", s=65)
+    ax.axhline(0, linestyle="--", color="#94a3b8", linewidth=1.5)
+    ax.set_title("Residual terhadap Nilai Prediksi", fontsize=14)
+    ax.set_xlabel("Nilai Prediksi", fontsize=12)
+    ax.set_ylabel("Aktual dikurangi Prediksi", fontsize=12)
+    fig.tight_layout()
+    return fig
+
+
+def plot_relationship(df: pd.DataFrame, feature: str, target: str):
+    fig, ax = _new_axes()
+    ax.scatter(df[feature], df[target], alpha=0.75, color="#2563eb", s=65)
+    ax.set_title(f"{feature} dan {target}", fontsize=14)
+    ax.set_xlabel(feature, fontsize=12)
+    ax.set_ylabel(target, fontsize=12)
     fig.tight_layout()
     return fig

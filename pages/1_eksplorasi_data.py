@@ -1,42 +1,45 @@
 import streamlit as st
-from src.data_processing import get_correlation_matrix, REQUIRED_COLUMNS
-from src.ui import apply_base_style
-from src.visualization import plot_correlation_heatmap, plot_distribution
+
+from src.config import FEATURE_COLUMNS, REQUIRED_COLUMNS, TARGET_COLUMN
+from src.data_processing import get_correlation_matrix
+from src.ui import apply_base_style, require_dataset
+from src.visualization import (
+    plot_correlation_heatmap,
+    plot_distribution,
+    plot_relationship,
+)
 
 st.set_page_config(page_title="Eksplorasi Data", layout="wide")
-
 apply_base_style()
-
 st.title("Eksplorasi Data")
 
-if "df" not in st.session_state or st.session_state.df is None:
-    st.warning(
-        "Data belum dimuat. Silakan kembali ke halaman utama untuk mengunggah data."
+df = require_dataset().frame
+
+st.subheader("Pratinjau Dataset")
+st.dataframe(df, width="stretch", height=250)
+
+tab_stats, tab_corr, tab_relation = st.tabs(
+    ["Statistik Deskriptif", "Korelasi Variabel", "Hubungan dengan Nilai"]
+)
+with tab_stats:
+    st.dataframe(df[REQUIRED_COLUMNS].describe(), width="stretch")
+with tab_corr:
+    st.pyplot(plot_correlation_heatmap(get_correlation_matrix(df)))
+    st.caption("Korelasi menunjukkan keterkaitan linier, bukan sebab-akibat.")
+with tab_relation:
+    for column, feature in zip(
+        st.columns(len(FEATURE_COLUMNS)), FEATURE_COLUMNS, strict=True
+    ):
+        with column:
+            st.pyplot(plot_relationship(df, feature, TARGET_COLUMN))
+
+st.divider()
+st.subheader("Analisis Distribusi")
+
+col_select, col_plot = st.columns([1, 2])
+with col_select:
+    feature_to_plot = st.selectbox(
+        "Pilih variabel untuk melihat distribusi:", REQUIRED_COLUMNS
     )
-else:
-    df = st.session_state.df
-
-    st.subheader("Pratinjau Dataset")
-    st.dataframe(df, width="stretch", height=250)
-
-    tab1, tab2 = st.tabs(["Statistik Deskriptif", "Korelasi Variabel"])
-
-    with tab1:
-        st.dataframe(df.describe(), width="stretch")
-
-    with tab2:
-        corr = get_correlation_matrix(df)
-        fig_corr = plot_correlation_heatmap(corr)
-        st.pyplot(fig_corr, clear_figure=True)
-
-    st.divider()
-    st.subheader("Analisis Distribusi")
-
-    col_plot1, col_plot2 = st.columns([1, 2])
-    with col_plot1:
-        feature_to_plot = st.selectbox(
-            "Pilih variabel untuk melihat distribusi:", REQUIRED_COLUMNS
-        )
-    with col_plot2:
-        fig_dist = plot_distribution(df, feature_to_plot)
-        st.pyplot(fig_dist, clear_figure=True)
+with col_plot:
+    st.pyplot(plot_distribution(df, feature_to_plot))

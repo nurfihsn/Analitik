@@ -80,3 +80,6 @@ venv.bak/
 
 # Misc
 *.log 
+# Tool cache
+.ruff_cache/
+.mypy_cache/

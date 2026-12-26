@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt
+      - run: pip check
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app.py src
+      - run: mypy pages/*.py
+      - run: pytest --cov=src
+      # Celah ImageMath pada pillow belum punya rilis perbaikan. Aplikasi tidak memakai fungsi itu.
+      - run: pip-audit -r constraints.txt --no-deps --ignore-vuln CVE-2026-137940

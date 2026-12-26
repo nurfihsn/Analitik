@@ -1,43 +1,93 @@
-import pandas as pd
+from dataclasses import dataclass
+
 import numpy as np
-from sklearn.model_selection import train_test_split
+import pandas as pd
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 
-FEATURE_COLUMNS = ["Jam Tatap Muka", "Jam Online"]
-TARGET_COLUMN = "Nilai Akhir"
-MIN_ROWS_EVALUATION = 6
-MIN_ROWS_PREDICTION = 5
+from src.config import (
+    FEATURE_COLUMNS,
+    MIN_ROWS_EVALUATION,
+    MIN_ROWS_PREDICTION,
+    TARGET_COLUMN,
+)
+from src.linear_algebra import compute_design_matrix
 
 
-def train_and_evaluate(
-    df: pd.DataFrame, test_size: float = 0.2, random_state: int = 42
-):
-    if df.shape[0] < MIN_ROWS_EVALUATION:
+@dataclass(frozen=True)
+class Evaluation:
+    """Hasil leave-one-out: tiap observasi diprediksi oleh model tanpa dirinya."""
+
+    rows: int
+    actual: np.ndarray
+    predicted: np.ndarray
+    mae: float
+    mse: float
+    rmse: float
+    r2: float | None
+
+
+def fit_model(df: pd.DataFrame) -> LinearRegression:
+    if len(df) < MIN_ROWS_PREDICTION:
+        raise ValueError(f"Model memerlukan minimal {MIN_ROWS_PREDICTION} baris data.")
+    model = LinearRegression()
+    model.fit(df[FEATURE_COLUMNS], df[TARGET_COLUMN])
+    return model
+
+
+def evaluate_leave_one_out(df: pd.DataFrame) -> Evaluation:
+    """Hitung leave-one-out secara eksak lewat leverage tanpa melatih ulang n kali."""
+    if len(df) < MIN_ROWS_EVALUATION:
         raise ValueError(
-            f"Evaluasi model memerlukan minimal {MIN_ROWS_EVALUATION} baris data, tersedia {df.shape[0]}."
+            f"Evaluasi memerlukan minimal {MIN_ROWS_EVALUATION} baris data."
         )
 
-    X = df[FEATURE_COLUMNS]
-    y = df[TARGET_COLUMN]
+    design = compute_design_matrix(df[FEATURE_COLUMNS])
+    actual = df[TARGET_COLUMN].to_numpy(dtype=float)
+    pseudo_inverse = np.linalg.pinv(design)
+    leverage = np.einsum("ij,ji->i", design, pseudo_inverse)
+    if np.any(leverage > 1 - 1e-8):
+        raise ValueError(
+            "Ada observasi yang sendirian menentukan salah satu koefisien, "
+            "sehingga evaluasi tidak dapat dihitung."
+        )
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state
+    residual = actual - design @ (pseudo_inverse @ actual)
+    errors = residual / (1 - leverage)
+    mse = float(np.mean(errors**2))
+    total = float(np.sum((actual - actual.mean()) ** 2))
+    # R-squared tidak terdefinisi jika seluruh nilai target sama.
+    r2 = None if np.ptp(actual) == 0 else 1 - float(np.sum(errors**2)) / total
+
+    return Evaluation(
+        rows=len(df),
+        actual=actual,
+        predicted=actual - errors,
+        mae=float(np.mean(np.abs(errors))),
+        mse=mse,
+        rmse=float(np.sqrt(mse)),
+        r2=r2,
     )
 
-    model = LinearRegression()
-    model.fit(X_train, y_train)
 
-    y_pred = model.predict(X_test)
+def is_unusual_combination(df: pd.DataFrame, point: list[float]) -> bool:
+    """Deteksi kombinasi input yang jauh dari data walau tiap nilainya masih dalam rentang."""
+    design = compute_design_matrix(df[FEATURE_COLUMNS])
+    pseudo_inverse = np.linalg.pinv(design)
+    target = np.array([1.0, *point])
+    weights = target @ pseudo_inverse
+    if not np.allclose(weights @ design, target):
+        return True
+    max_leverage = np.einsum("ij,ji->i", design, pseudo_inverse).max()
+    return bool(weights @ weights > max_leverage + 1e-9)
 
-    metrics = {
-        "r2": r2_score(y_test, y_pred),
-        "mse": mean_squared_error(y_test, y_pred),
-        "rmse": np.sqrt(mean_squared_error(y_test, y_pred)),
-        "mae": mean_absolute_error(y_test, y_pred),
-    }
 
-    return model, metrics, X_test, y_test, y_pred
+def variance_inflation(df: pd.DataFrame) -> float | None:
+    """VIF untuk dua variabel bebas. None jika salah satunya konstan."""
+    features = df[FEATURE_COLUMNS]
+    if (features.nunique() < 2).any():
+        return None
+    shared = float(features.iloc[:, 0].corr(features.iloc[:, 1])) ** 2
+    return float("inf") if shared > 1 - 1e-12 else 1 / (1 - shared)
 
 
 def format_equation(model: LinearRegression) -> str:
@@ -46,12 +96,19 @@ def format_equation(model: LinearRegression) -> str:
         return f"{'-' if rounded < 0 else '+'} {abs(rounded):.2f}"
 
     terms = " ".join(
-        f"{signed(coef)} × {name}" for coef, name in zip(model.coef_, FEATURE_COLUMNS)
+        f"{signed(coef)} × {name}"
+        for coef, name in zip(model.coef_, FEATURE_COLUMNS, strict=True)
     )
     return f"{TARGET_COLUMN} = {float(model.intercept_):.2f} {terms}"
 
 
-def fit_full_model(df: pd.DataFrame) -> LinearRegression:
-    model = LinearRegression()
-    model.fit(df[FEATURE_COLUMNS], df[TARGET_COLUMN])
-    return model
+def describe_effect(coefficient: float, feature: str) -> str:
+    """Kalimat asosiasi, bukan sebab-akibat."""
+    rounded = round(float(coefficient), 2)
+    if rounded == 0:
+        return f"Perubahan {feature} hampir tidak berkaitan dengan perubahan nilai."
+    direction = "lebih tinggi" if rounded > 0 else "lebih rendah"
+    return (
+        f"Tambahan 1 {feature} berkaitan dengan nilai rata-rata "
+        f"{abs(rounded):.2f} poin {direction}, dengan variabel lain tetap."
+    )
